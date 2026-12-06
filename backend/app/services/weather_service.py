@@ -1,13 +1,35 @@
+
 import requests
 from threading import Lock
 from time import monotonic
 from collections import OrderedDict
+from datetime import datetime, timezone
 
-# Bounded five-minute cache shared by weather, twin and prediction routes.
+from app.config import CLOUD_MODE
+
 _cache = OrderedDict()
 _cache_lock = Lock()
+
 _CACHE_SECONDS = 300
 _CACHE_SIZE = 32
+
+_synced_weather = {}
+_SYNC_MAX_AGE = 3600
+
+
+def save_synced_weather(latitude, longitude, data):
+    key = (round(latitude, 4), round(longitude, 4))
+
+    with _cache_lock:
+        _synced_weather[key] = (
+            monotonic(),
+            data
+        )
+
+    return {
+        "status": "saved",
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
 
 
 def get_weather_forecast(latitude, longitude):
@@ -18,7 +40,6 @@ def get_weather_forecast(latitude, longitude):
         "latitude": latitude,
         "longitude": longitude,
 
-        # Current weather conditions
         "current": [
             "temperature_2m",
             "relative_humidity_2m",
@@ -27,7 +48,6 @@ def get_weather_forecast(latitude, longitude):
             "weather_code"
         ],
 
-        # Hourly future predictions
         "hourly": [
             "temperature_2m",
             "relative_humidity_2m",
@@ -38,7 +58,6 @@ def get_weather_forecast(latitude, longitude):
             "weather_code"
         ],
 
-        # Seven-day weather forecast
         "daily": [
             "temperature_2m_max",
             "temperature_2m_min",
@@ -62,18 +81,36 @@ def get_weather_forecast(latitude, longitude):
 
     return response.json()
 
+
 def get_weather_data(latitude, longitude):
+
     key = (round(latitude, 4), round(longitude, 4))
+
     with _cache_lock:
+
+        if CLOUD_MODE:
+            synced = _synced_weather.get(key)
+
+            if synced and monotonic() - synced[0] < _SYNC_MAX_AGE:
+                return synced[1]
+
+            raise requests.RequestException(
+                "Fresh synchronized weather forecast unavailable."
+            )
+
         cached = _cache.get(key)
+
         if cached and monotonic() - cached[0] < _CACHE_SECONDS:
             _cache.move_to_end(key)
             return cached[1]
-    # Do not hold the lock during a network request.
+
     data = get_weather_forecast(*key)
+
     with _cache_lock:
         _cache[key] = (monotonic(), data)
         _cache.move_to_end(key)
+
         while len(_cache) > _CACHE_SIZE:
             _cache.popitem(last=False)
+
     return data

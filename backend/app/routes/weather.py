@@ -54,3 +54,51 @@ def weather_forecast(
             status_code=502,
             detail=f"Weather service unavailable: {str(e)}"
         )
+
+
+from fastapi import Depends
+from app.config import require_sensor_key
+from app.services.weather_service import save_synced_weather
+
+
+@router.post(
+    "/sync",
+    dependencies=[Depends(require_sensor_key)]
+)
+def sync_weather(data: dict):
+
+    required = [
+        "latitude",
+        "longitude",
+        "timezone",
+        "current",
+        "current_units",
+        "hourly",
+        "hourly_units",
+        "daily",
+        "daily_units"
+    ]
+
+    if any(field not in data for field in required):
+        raise HTTPException(
+            status_code=422,
+            detail="Incomplete weather forecast."
+        )
+
+    if data["latitude"] != 17.6599 or data["longitude"] != 75.9064:
+        raise HTTPException(
+            status_code=422,
+            detail="Unsupported farm location."
+        )
+
+    if not isinstance(data["hourly"], dict) or not data["hourly"].get("time"):
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid hourly forecast."
+        )
+
+    return save_synced_weather(
+        data["latitude"],
+        data["longitude"],
+        data
+    )
