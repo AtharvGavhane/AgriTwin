@@ -1,0 +1,43 @@
+name: agritwin
+services:
+  backend:
+    image: agritwin-backend:local
+    build: ./backend
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - farm_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+  weather:
+    image: agritwin-backend:local
+    command: ["python", "weather_collector.py"]
+    volumes:
+      - farm_data:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+  frontend:
+    image: agritwin-frontend:local
+    build: ./AgriTwin-Frontend
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+  seed:
+    image: agritwin-backend:local
+    profiles: [tools]
+    command: ["python", "seed_database.py"]
+    volumes:
+      - farm_data:/data
+      - ./backend:/legacy:ro
+volumes:
+  farm_data:

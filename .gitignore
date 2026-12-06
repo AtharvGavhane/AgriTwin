@@ -1,0 +1,54 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Node.js
+node_modules/
+.next/
+dist/
+
+# Databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Backups and old versions
+backups/
+frontend-backup-*/
+AgriTwin-Frontend-v4/
+Agri-Twin/
+
+# ML training datasets
+ml/datasets/
+ml/notebooks/
+
+# Archives and logs
+*.zip
+*.log
+
+# Local configuration
+.vscode/
+.idea/
+
+# Additional local backups
+AgriTwin-Frontend/src-v2-backup/
+
+# Local startup scripts
+Start-AgriTwin.bat
+Start-AgriTwin.ps1
+Stop-AgriTwin.bat
+Stop-AgriTwin.ps1
+to_run.txt
+
+AgriTwin-Cloud-Patch/
